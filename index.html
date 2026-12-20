@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101323"><title>Sonic Splitter — AI Music Studio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151c31;--muted:#aab4cc;--purple:#8b5cf6;--cyan:#22d3ee;--line:#2a3550}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#33205f 0,transparent 42%),var(--bg);color:#f8fafc;font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+main{max-width:760px;margin:auto;padding:28px 18px 54px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:900;letter-spacing:1.8px;font-size:19px}.pill{font-size:11px;color:#c4b5fd;border:1px solid #6d4ac4;border-radius:99px;padding:6px 10px}
+h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:38px 0 10px;letter-spacing:-1.5px}.grad{background:linear-gradient(90deg,#c4b5fd,#67e8f9);background-clip:text;color:transparent}
+.sub{color:var(--muted);line-height:1.55;margin:0 0 24px}.panel{background:linear-gradient(145deg,#19223b,#11182a);border:1px solid var(--line);border-radius:22px;padding:20px;margin:16px 0;box-shadow:0 18px 50px #0003}
+.drop{border:1.5px dashed #6552a2;border-radius:17px;padding:26px 16px;text-align:center;background:#171b32;cursor:pointer}.drop strong{display:block;margin:10px 0 5px}.drop small{color:var(--muted)}
+button,.btn{border:0;border-radius:13px;padding:13px 17px;background:var(--purple);color:white;font-weight:750;font-size:14px;cursor:pointer}.primary{width:100%;margin-top:14px;background:linear-gradient(90deg,#7c3aed,#4f46e5)}button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#29334e}.file{margin-top:13px;color:#ddd6fe;overflow-wrap:anywhere;font-size:13px}
+.mode{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:15px}.mode label{background:#10182b;border:1px solid var(--line);padding:13px;border-radius:13px;display:flex;gap:9px;align-items:center;font-size:13px}
+.status{font-size:13px;color:#cbd5e1;line-height:1.5;margin-top:14px;min-height:20px}.bar{height:7px;background:#29334e;border-radius:9px;overflow:hidden;margin-top:10px;display:none}.bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#8b5cf6,#22d3ee)}
+.stems{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.stem{background:#10182b;border:1px solid var(--line);padding:14px;border-radius:14px}.stem b{display:block;margin-bottom:8px}.stem audio{width:100%;height:34px}.stem a{color:#a5f3fc;font-size:12px;display:inline-block;margin-top:9px}
+footer{color:#77839f;font-size:11px;line-height:1.5;text-align:center;margin-top:26px}
+@media(max-width:480px){.stems{grid-template-columns:1fr}.mode{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<header class="top"><div class="brand">◈ SONIC SPLITTER</div><span class="pill">AI MUSIC STUDIO</span></header>
+<h1>Separate your <span class="grad">sound.</span></h1>
+<p class="sub">Create vocals, instrumentals and individual stems from your music. Choose a track to get started.</p>
+<section class="panel">
+  <div class="drop" id="drop">
+    <div style="font-size:30px">♫</div><strong>Choose an audio file</strong>
+    <small>MP3, WAV, M4A, FLAC · Select from your phone</small>
+    <input id="audio" type="file" accept="audio/*" hidden>
+    <div class="file" id="filename">No file selected</div>
+  </div>
+  <div class="mode">
+    <label><input type="radio" name="mode" value="two" checked> Vocals + instrumental</label>
+    <label><input type="radio" name="mode" value="four"> 4 stems (vocals, drums, bass, other)</label>
+  </div>
+  <button class="primary" id="go" disabled>✦ SEPARATE WITH AI</button>
+  <div class="bar" id="bar"><span id="fill"></span></div><div class="status" id="status">Select a song to begin.</div>
+</section>
+<section class="panel" id="results" hidden>
+  <h2 style="margin:0 0 15px">Your separated tracks</h2><div class="stems" id="stems"></div>
+</section>
+<section class="panel">
+  <b>AI processing setup</b>
+  <p class="sub" style="font-size:13px;margin:8px 0 12px">This web app needs your own HTTPS AI backend running Demucs or an equivalent model. Enter its endpoint below. Do not put private API keys in this page.</p>
+  <input id="endpoint" placeholder="https://your-server.example/separate" style="width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#0d1426;color:white">
+  <button class="secondary" id="save" style="margin-top:10px">Save endpoint on this device</button>
+  <div class="status" id="configstatus"></div>
+</section>
+<footer>SONIC SPLITTER · Original independent project. Processing happens on the configured server; check its privacy and file-retention policy before uploading personal audio.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);let chosen=null;
+const endpoint=$('endpoint');try{endpoint.value=localStorage.getItem('sonic_endpoint')||''}catch(e){}
+$('drop').onclick=()=>$('audio').click();
+$('audio').onchange=e=>{chosen=e.target.files[0]||null;$('filename').textContent=chosen?chosen.name+' · '+(chosen.size/1048576).toFixed(1)+' MB':'No file selected';$('go').disabled=!chosen};
+$('save').onclick=()=>{const v=endpoint.value.trim();try{localStorage.setItem('sonic_endpoint',v);$('configstatus').textContent='Endpoint saved on this device.'}catch(e){$('configstatus').textContent='Could not save endpoint.'}};
+function setStatus(t){$('status').textContent=t}
+$('go').onclick=async()=>{
+ const url=endpoint.value.trim();if(!chosen)return;
+ if(!url){setStatus('Add your AI backend endpoint below first. The interface is ready, but AI processing is not included without a server.');return}
+ $('go').disabled=true;$('bar').style.display='block';$('fill').style.width='20%';setStatus('Uploading audio to your AI server…');
+ try{
+  const form=new FormData();form.append('audio',chosen);form.append('mode',document.querySelector('input[name=mode]:checked').value);
+  $('fill').style.width='55%';
+  const res=await fetch(url,{method:'POST',body:form});
+  if(!res.ok)throw new Error('Server returned '+res.status);
+  const type=res.headers.get('content-type')||'';
+  if(type.includes('application/json')){
+   const data=await res.json();renderStems(data.stems||data); 
+  }else{
+   const blob=await res.blob();const name=res.headers.get('x-filename')||'separated-stems.zip';
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);
+   setStatus('Separation finished. Your ZIP download should be available. Configure JSON stem URLs to show in-app players.');
+  }
+  $('fill').style.width='100%';
+ }catch(err){setStatus('Could not process audio: '+err.message+'. Check your endpoint, internet connection and server CORS settings.')}
+ finally{$('go').disabled=false}
+};
+function renderStems(data){
+ const names=['vocals','instrumental','drums','bass','other'];const box=$('stems');box.innerHTML='';
+ names.forEach(n=>{const val=data[n];if(!val)return;const src=typeof val==='string'?val:val.url;if(!src)return;
+ const card=document.createElement('div');card.className='stem';const title=document.createElement('b');title.textContent=n[0].toUpperCase()+n.slice(1);
+ const audio=document.createElement('audio');audio.controls=true;audio.src=src;const link=document.createElement('a');link.href=src;link.download=n+'.wav';link.textContent='Download '+n;
+ card.append(title,audio,link);box.append(card)});
+ $('results').hidden=false;setStatus('Separation complete. Play or download your stems below.');
+}
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
